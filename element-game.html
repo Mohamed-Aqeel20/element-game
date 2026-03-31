@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elementum — Periodic Table Guessing Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030712;
+    --surface: #0d1117;
+    --surface2: #161b22;
+    --border: #21262d;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #7fff6e;
+    --text: #e6edf3;
+    --text-dim: #7d8590;
+    --glow: rgba(0, 212, 255, 0.15);
+    --glow-strong: rgba(0, 212, 255, 0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(0,212,255,0.05) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(127,255,110,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Scanline effect */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 30px 0 20px;
+    position: relative;
+  }
+
+  .logo {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    position: relative;
+    display: inline-block;
+  }
+
+  .logo-sub {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  /* STATS BAR */
+  .stats-bar {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin: 16px 0;
+    flex-wrap: wrap;
+  }
+
+  .stat-pill {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+  }
+
+  .stat-pill .label { color: var(--text-dim); }
+  .stat-pill .value { color: var(--accent); font-weight: bold; }
+  .stat-pill.streak .value { color: var(--accent2); }
+  .stat-pill.score .value { color: var(--accent3); }
+
+  /* MAIN CARD */
+  .game-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  .game-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent3), transparent);
+    opacity: 0.7;
+  }
+
+  /* ELEMENT DISPLAY */
+  .element-zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 20px 20px;
+    gap: 30px;
+    flex-wrap: wrap;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .element-tile {
+    width: 120px;
+    height: 120px;
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: 0 0 20px var(--glow), inset 0 0 20px rgba(0,212,255,0.05);
+    animation: pulse-border 2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes pulse-border {
+    0%, 100% { box-shadow: 0 0 20px var(--glow), inset 0 0 20px rgba(0,212,255,0.05); }
+    50% { box-shadow: 0 0 35px var(--glow-strong), inset 0 0 30px rgba(0,212,255,0.08); }
+  }
+
+  .element-number {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    position: absolute;
+    top: 8px;
+    left: 10px;
+  }
+
+  .element-symbol {
+    font-family: 'Orbitron', monospace;
+    font-size: 2.8rem;
+    font-weight: 900;
+    color: var(--accent);
+    line-height: 1;
+    filter: blur(6px);
+    transition: filter 0.6s ease;
+  }
+
+  .element-symbol.revealed {
+    filter: blur(0);
+    color: var(--accent3);
+    text-shadow: 0 0 20px var(--accent3);
+  }
+
+  .element-name-tile {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.55rem;
+    color: var(--text-dim);
+    position: absolute;
+    bottom: 8px;
+    letter-spacing: 0.05em;
+    filter: blur(4px);
+    transition: filter 0.6s ease;
+  }
+
+  .element-name-tile.revealed { filter: blur(0); color: var(--text); }
+
+  .hint-panel {
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .hint-panel h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .hints-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    list-style: none;
+  }
+
+  .hint-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--bg);
+    border-radius: 8px;
+    border: 1px solid transparent;
+    opacity: 0;
+    transform: translateX(-10px);
+    transition: all 0.4s ease;
+    font-size: 0.85rem;
+  }
+
+  .hint-item.visible {
+    opacity: 1;
+    transform: translateX(0);
+    border-color: var(--border);
+  }
+
+  .hint-item.last-hint { border-color: rgba(0,212,255,0.2); }
+
+  .hint-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--accent);
+    background: rgba(0,212,255,0.1);
+    border-radius: 4px;
+    padding: 2px 6px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .hint-text { color: var(--text); line-height: 1.4; }
+  .hint-text strong { color: var(--accent2); font-weight: 600; }
+
+  /* GUESS ZONE */
+  .guess-zone {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .attempts-track {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  .attempt-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    transition: all 0.3s ease;
+  }
+
+  .attempt-dot.wrong { background: var(--accent2); border-color: var(--accent2); }
+  .attempt-dot.correct { background: var(--accent3); border-color: var(--accent3); }
+  .attempt-dot.active { border-color: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+  }
+
+  #guess-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  #guess-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 10px var(--glow);
+  }
+
+  #guess-input::placeholder { color: var(--text-dim); }
+
+  #guess-input.shake {
+    animation: shake 0.4s ease;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  .btn {
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.2s ease;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: 0 0 15px var(--glow);
+  }
+
+  .btn-primary:hover {
+    background: #33dcff;
+    box-shadow: 0 0 25px var(--glow-strong);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1.5px solid var(--border);
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  /* AUTOCOMPLETE */
+  .autocomplete-box {
+    position: relative;
+  }
+
+  .suggestions {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    max-height: 160px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+    margin-bottom: 4px;
+  }
+
+  .suggestions.open { display: block; }
+
+  .suggestion-item {
+    padding: 8px 14px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.15s;
+  }
+
+  .suggestion-item:hover, .suggestion-item.active { background: rgba(0,212,255,0.08); }
+
+  .sug-sym {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    width: 28px;
+    text-align: center;
+  }
+
+  .sug-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-left: auto;
+  }
+
+  /* FEEDBACK */
+  .feedback-bar {
+    text-align: center;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    border-radius: 8px;
+    padding: 8px 16px;
+    transition: all 0.3s ease;
+  }
+
+  .feedback-bar.wrong { background: rgba(255,107,53,0.1); color: var(--accent2); border: 1px solid rgba(255,107,53,0.2); }
+  .feedback-bar.correct { background: rgba(127,255,110,0.1); color: var(--accent3); border: 1px solid rgba(127,255,110,0.2); }
+  .feedback-bar.info { background: rgba(0,212,255,0.08); color: var(--accent); border: 1px solid rgba(0,212,255,0.15); }
+
+  /* RESULT OVERLAY */
+  .result-overlay {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 30px 20px;
+    gap: 16px;
+    flex: 1;
+  }
+
+  .result-overlay.show { display: flex; }
+
+  .result-emoji {
+    font-size: 3rem;
+    animation: bounce 0.5s ease;
+  }
+
+  @keyframes bounce {
+    0% { transform: scale(0); }
+    60% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+
+  .result-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.5rem;
+    font-weight: 900;
+  }
+
+  .result-title.win { color: var(--accent3); text-shadow: 0 0 20px var(--accent3); }
+  .result-title.lose { color: var(--accent2); }
+
+  .result-info {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    max-width: 380px;
+  }
+
+  .result-info strong { color: var(--text); }
+
+  .btn-next {
+    padding: 14px 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent3));
+    color: var(--bg);
+    border: none;
+    border-radius: 10px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 20px var(--glow);
+  }
+
+  .btn-next:hover { transform: translateY(-2px); box-shadow: 0 4px 30px var(--glow-strong); }
+
+  /* CATEGORY BADGE */
+  .category-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.05em;
+    border: 1px solid;
+  }
+
+  .cat-noble { color: #a78bfa; border-color: #a78bfa; background: rgba(167,139,250,0.1); }
+  .cat-metal { color: #fbbf24; border-color: #fbbf24; background: rgba(251,191,36,0.1); }
+  .cat-nonmetal { color: #34d399; border-color: #34d399; background: rgba(52,211,153,0.1); }
+  .cat-metalloid { color: #60a5fa; border-color: #60a5fa; background: rgba(96,165,250,0.1); }
+  .cat-transition { color: #f472b6; border-color: #f472b6; background: rgba(244,114,182,0.1); }
+  .cat-halogen { color: #fb923c; border-color: #fb923c; background: rgba(251,146,60,0.1); }
+  .cat-alkali { color: #e879f9; border-color: #e879f9; background: rgba(232,121,249,0.1); }
+  .cat-alkaline { color: #4ade80; border-color: #4ade80; background: rgba(74,222,128,0.1); }
+  .cat-lanthanide { color: #38bdf8; border-color: #38bdf8; background: rgba(56,189,248,0.1); }
+  .cat-actinide { color: #f87171; border-color: #f87171; background: rgba(248,113,113,0.1); }
+
+  /* FOOTER */
+  footer {
+    text-align: center;
+    padding: 16px;
+    color: var(--text-dim);
+    font-size: 0.7rem;
+    font-family: 'Share Tech Mono', monospace;
+    letter-spacing: 0.1em;
+  }
+
+  /* HINT BUTTON */
+  .action-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .guess-zone { display: flex; }
+  .guess-zone.hidden { display: none; }
+
+  .progress-bar-wrap {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <header>
+    <div class="logo">ELEMENTUM</div>
+    <div class="logo-sub">Periodic Table Guessing Game</div>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat-pill">
+      <span class="label">Round</span>
+      <span class="value" id="stat-round">1</span>
+    </div>
+    <div class="stat-pill streak">
+      <span class="label">🔥 Streak</span>
+      <span class="value" id="stat-streak">0</span>
+    </div>
+    <div class="stat-pill score">
+      <span class="label">Score</span>
+      <span class="value" id="stat-score">0</span>
+    </div>
+    <div class="stat-pill">
+      <span class="label">Best</span>
+      <span class="value" id="stat-best">0</span>
+    </div>
+  </div>
+
+  <div class="game-card" id="game-card">
+    <!-- Element Zone -->
+    <div class="element-zone">
+      <div class="element-tile">
+        <span class="element-number" id="el-number">??</span>
+        <span class="element-symbol" id="el-symbol">?</span>
+        <span class="element-name-tile" id="el-name-tile">???????</span>
+      </div>
+      <div class="hint-panel">
+        <h3>// Hints Revealed</h3>
+        <ul class="hints-list" id="hints-list"></ul>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div style="padding: 0 20px; padding-top:14px;">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <!-- Guess Zone -->
+    <div class="guess-zone" id="guess-zone">
+      <div class="attempts-track" id="attempts-track"></div>
+
+      <div class="autocomplete-box">
+        <div class="suggestions" id="suggestions"></div>
+        <div class="input-row">
+          <input type="text" id="guess-input" placeholder="Type element name or symbol..." autocomplete="off" />
+          <button class="btn btn-primary" onclick="submitGuess()">Enter</button>
+        </div>
+      </div>
+
+      <div class="feedback-bar" id="feedback-bar" style="display:none"></div>
+
+      <div class="action-row">
+        <button class="btn btn-secondary" id="hint-btn" onclick="revealNextHint()">+ Next Hint</button>
+        <button class="btn btn-secondary" onclick="skipElement()">Skip →</button>
+      </div>
+    </div>
+
+    <!-- Result Overlay -->
+    <div class="result-overlay" id="result-overlay">
+      <div class="result-emoji" id="result-emoji">🎉</div>
+      <div class="result-title" id="result-title">CORRECT!</div>
+      <div class="result-info" id="result-info"></div>
+      <button class="btn-next" onclick="nextElement()">Next Element →</button>
+    </div>
+  </div>
+
+  <footer>118 elements · All data sourced from the periodic table · Good luck, chemist!</footer>
+</div>
+
+<script>
+const ELEMENTS = [
+  { num: 1,  sym: "H",  name: "Hydrogen",    cat: "nonmetal",   period: 1, group: 1,  mass: 1.008,   state: "Gas",     color: "Colorless", discovery: 1766, discoverer: "Cavendish", fun: "Most abundant element in the universe" },
+  { num: 2,  sym: "He", name: "Helium",       cat: "noble",      period: 1, group: 18, mass: 4.003,   state: "Gas",     color: "Colorless", discovery: 1895, discoverer: "Ramsay",    fun: "Second most abundant element in the universe" },
+  { num: 3,  sym: "Li", name: "Lithium",      cat: "alkali",     period: 2, group: 1,  mass: 6.941,   state: "Solid",   color: "Silver",    discovery: 1817, discoverer: "Arfwedson", fun: "Used in batteries and mood-stabilizing medication" },
+  { num: 4,  sym: "Be", name: "Beryllium",    cat: "alkaline",   period: 2, group: 2,  mass: 9.012,   state: "Solid",   color: "Silver",    discovery: 1798, discoverer: "Vauquelin", fun: "Used in aerospace components for its stiffness" },
+  { num: 5,  sym: "B",  name: "Boron",        cat: "metalloid",  period: 2, group: 13, mass: 10.811,  state: "Solid",   color: "Black",     discovery: 1808, discoverer: "Gay-Lussac",fun: "Essential for plant cell walls" },
+  { num: 6,  sym: "C",  name: "Carbon",       cat: "nonmetal",   period: 2, group: 14, mass: 12.011,  state: "Solid",   color: "Black",     discovery: "Ancient", discoverer: "Unknown", fun: "Basis of all known organic life on Earth" },
+  { num: 7,  sym: "N",  name: "Nitrogen",     cat: "nonmetal",   period: 2, group: 15, mass: 14.007,  state: "Gas",     color: "Colorless", discovery: 1772, discoverer: "Rutherford",fun: "Makes up 78% of Earth's atmosphere" },
+  { num: 8,  sym: "O",  name: "Oxygen",       cat: "nonmetal",   period: 2, group: 16, mass: 15.999,  state: "Gas",     color: "Colorless", discovery: 1774, discoverer: "Priestley", fun: "Essential for respiration in most living organisms" },
+  { num: 9,  sym: "F",  name: "Fluorine",     cat: "halogen",    period: 2, group: 17, mass: 18.998,  state: "Gas",     color: "Pale yellow", discovery: 1886, discoverer: "Moissan", fun: "Most electronegative element on the periodic table" },
+  { num: 10, sym: "Ne", name: "Neon",         cat: "noble",      period: 2, group: 18, mass: 20.180,  state: "Gas",     color: "Colorless", discovery: 1898, discoverer: "Ramsay",    fun: "Glows orange-red in discharge tubes — classic neon signs" },
+  { num: 11, sym: "Na", name: "Sodium",       cat: "alkali",     period: 3, group: 1,  mass: 22.990,  state: "Solid",   color: "Silver",    discovery: 1807, discoverer: "Davy",      fun: "Explodes violently when dropped in water" },
+  { num: 12, sym: "Mg", name: "Magnesium",    cat: "alkaline",   period: 3, group: 2,  mass: 24.305,  state: "Solid",   color: "Silver",    discovery: 1755, discoverer: "Black",     fun: "Burns with a brilliant white flame used in fireworks" },
+  { num: 13, sym: "Al", name: "Aluminum",     cat: "metal",      period: 3, group: 13, mass: 26.982,  state: "Solid",   color: "Silver",    discovery: 1825, discoverer: "Ørsted",    fun: "Third most abundant element in Earth's crust" },
+  { num: 14, sym: "Si", name: "Silicon",      cat: "metalloid",  period: 3, group: 14, mass: 28.086,  state: "Solid",   color: "Gray",      discovery: 1824, discoverer: "Berzelius", fun: "Backbone of modern computer chips and solar panels" },
+  { num: 15, sym: "P",  name: "Phosphorus",   cat: "nonmetal",   period: 3, group: 15, mass: 30.974,  state: "Solid",   color: "White",     discovery: 1669, discoverer: "Brand",     fun: "Essential for DNA, RNA, and ATP energy molecules" },
+  { num: 16, sym: "S",  name: "Sulfur",       cat: "nonmetal",   period: 3, group: 16, mass: 32.065,  state: "Solid",   color: "Yellow",    discovery: "Ancient", discoverer: "Unknown", fun: "Famous for its rotten egg smell in compound form" },
+  { num: 17, sym: "Cl", name: "Chlorine",     cat: "halogen",    period: 3, group: 17, mass: 35.453,  state: "Gas",     color: "Yellow-green", discovery: 1774, discoverer: "Scheele",fun: "Used to disinfect drinking water worldwide" },
+  { num: 18, sym: "Ar", name: "Argon",        cat: "noble",      period: 3, group: 18, mass: 39.948,  state: "Gas",     color: "Colorless", discovery: 1894, discoverer: "Rayleigh",  fun: "Used to fill incandescent light bulbs" },
+  { num: 19, sym: "K",  name: "Potassium",    cat: "alkali",     period: 4, group: 1,  mass: 39.098,  state: "Solid",   color: "Silver",    discovery: 1807, discoverer: "Davy",      fun: "Its symbol K comes from the Latin kalium" },
+  { num: 20, sym: "Ca", name: "Calcium",      cat: "alkaline",   period: 4, group: 2,  mass: 40.078,  state: "Solid",   color: "Silver",    discovery: 1808, discoverer: "Davy",      fun: "Most abundant metal in the human body — found in bones and teeth" },
+  { num: 26, sym: "Fe", name: "Iron",         cat: "transition", period: 4, group: 8,  mass: 55.845,  state: "Solid",   color: "Gray",      discovery: "Ancient", discoverer: "Unknown", fun: "Core of the Earth is mostly iron and nickel" },
+  { num: 29, sym: "Cu", name: "Copper",       cat: "transition", period: 4, group: 11, mass: 63.546,  state: "Solid",   color: "Orange-red", discovery: "Ancient", discoverer: "Unknown", fun: "Humans have been using it for over 10,000 years" },
+  { num: 30, sym: "Zn", name: "Zinc",         cat: "transition", period: 4, group: 12, mass: 65.38,   state: "Solid",   color: "Blue-silver", discovery: 1746, discoverer: "Marggraf", fun: "Essential micronutrient supporting immune function" },
+  { num: 35, sym: "Br", name: "Bromine",      cat: "halogen",    period: 4, group: 17, mass: 79.904,  state: "Liquid",  color: "Red-brown", discovery: 1826, discoverer: "Balard",    fun: "One of only two elements that is liquid at room temperature" },
+  { num: 36, sym: "Kr", name: "Krypton",      cat: "noble",      period: 4, group: 18, mass: 83.798,  state: "Gas",     color: "Colorless", discovery: 1898, discoverer: "Ramsay",    fun: "Used in high-powered lasers and certain flash lamps" },
+  { num: 47, sym: "Ag", name: "Silver",       cat: "transition", period: 5, group: 11, mass: 107.868, state: "Solid",   color: "Silver",    discovery: "Ancient", discoverer: "Unknown", fun: "Best electrical conductor of all elements" },
+  { num: 50, sym: "Sn", name: "Tin",          cat: "metal",      period: 5, group: 14, mass: 118.710, state: "Solid",   color: "Silver",    discovery: "Ancient", discoverer: "Unknown", fun: "Used in bronze alloys since 3000 BC" },
+  { num: 53, sym: "I",  name: "Iodine",       cat: "halogen",    period: 5, group: 17, mass: 126.904, state: "Solid",   color: "Blue-black", discovery: 1811, discoverer: "Courtois", fun: "Essential for thyroid hormone production" },
+  { num: 54, sym: "Xe", name: "Xenon",        cat: "noble",      period: 5, group: 18, mass: 131.293, state: "Gas",     color: "Colorless", discovery: 1898, discoverer: "Ramsay",    fun: "Used in spacecraft ion thrusters as propellant" },
+  { num: 56, sym: "Ba", name: "Barium",       cat: "alkaline",   period: 6, group: 2,  mass: 137.327, state: "Solid",   color: "Silver",    discovery: 1808, discoverer: "Davy",      fun: "Used in barium meals for medical GI tract imaging" },
+  { num: 74, sym: "W",  name: "Tungsten",     cat: "transition", period: 6, group: 6,  mass: 183.840, state: "Solid",   color: "Gray",      discovery: 1783, discoverer: "de Elhuyar", fun: "Highest melting point of all metals: 3422°C" },
+  { num: 78, sym: "Pt", name: "Platinum",     cat: "transition", period: 6, group: 10, mass: 195.084, state: "Solid",   color: "Silver",    discovery: 1735, discoverer: "de Ulloa",  fun: "More rare than gold; used in catalytic converters" },
+  { num: 79, sym: "Au", name: "Gold",         cat: "transition", period: 6, group: 11, mass: 196.967, state: "Solid",   color: "Gold",      discovery: "Ancient", discoverer: "Unknown", fun: "The only yellow metallic element in pure form" },
+  { num: 80, sym: "Hg", name: "Mercury",      cat: "transition", period: 6, group: 12, mass: 200.592, state: "Liquid",  color: "Silver",    discovery: "Ancient", discoverer: "Unknown", fun: "The only metal that is liquid at room temperature" },
+  { num: 82, sym: "Pb", name: "Lead",         cat: "metal",      period: 6, group: 14, mass: 207.200, state: "Solid",   color: "Blue-gray", discovery: "Ancient", discoverer: "Unknown", fun: "Romans used it in pipes — plumbing gets its name from it" },
+  { num: 86, sym: "Rn", name: "Radon",        cat: "noble",      period: 6, group: 18, mass: 222.000, state: "Gas",     color: "Colorless", discovery: 1900, discoverer: "Dorn",      fun: "Radioactive noble gas that seeps from soil into buildings" },
+  { num: 88, sym: "Ra", name: "Radium",       cat: "alkaline",   period: 7, group: 2,  mass: 226.000, state: "Solid",   color: "Silver",    discovery: 1898, discoverer: "Curie",     fun: "Discovered by Marie Curie; glows faintly blue-white" },
+  { num: 92, sym: "U",  name: "Uranium",      cat: "actinide",   period: 7, group: 3,  mass: 238.029, state: "Solid",   color: "Silver",    discovery: 1789, discoverer: "Klaproth",  fun: "Heaviest naturally occurring element; used in nuclear fuel" },
+];
+
+const CAT_CLASS = {
+  noble: "cat-noble", metal: "cat-metal", nonmetal: "cat-nonmetal",
+  metalloid: "cat-metalloid", transition: "cat-transition", halogen: "cat-halogen",
+  alkali: "cat-alkali", alkaline: "cat-alkaline", lanthanide: "cat-lanthanide", actinide: "cat-actinide"
+};
+
+const CAT_LABEL = {
+  noble: "Noble Gas", metal: "Post-trans. Metal", nonmetal: "Nonmetal",
+  metalloid: "Metalloid", transition: "Transition Metal", halogen: "Halogen",
+  alkali: "Alkali Metal", alkaline: "Alkaline Earth", lanthanide: "Lanthanide", actinide: "Actinide"
+};
+
+const MAX_ATTEMPTS = 6;
+const MAX_HINTS = 5;
+
+let state = {
+  element: null,
+  hintsShown: 0,
+  attempts: 0,
+  gameOver: false,
+  round: 1,
+  streak: 0,
+  score: 0,
+  best: 0,
+  usedIndices: []
+};
+
+function buildHints(el) {
+  const period = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh"][el.period - 1];
+  return [
+    { label: "01", text: `This element is in the <strong>${period} period</strong> and belongs to <strong>group ${el.group}</strong>.` },
+    { label: "02", text: `It is classified as a <strong>${CAT_LABEL[el.cat] || el.cat}</strong>. At room temperature, it exists as a <strong>${el.state.toLowerCase()}</strong>.` },
+    { label: "03", text: `Its atomic mass is approximately <strong>${el.mass}</strong> u. It appears <strong>${el.color.toLowerCase()}</strong> in its elemental form.` },
+    { label: "04", text: el.discovery === "Ancient"
+        ? `This element has been known since <strong>ancient times</strong>. Its discoverer is <strong>unknown</strong>.`
+        : `It was discovered in <strong>${el.discovery}</strong> by <strong>${el.discoverer}</strong>.` },
+    { label: "05", text: `Fun fact: <strong>${el.fun}</strong>.` }
+  ];
+}
+
+function pickElement() {
+  let idx;
+  if (state.usedIndices.length >= ELEMENTS.length) state.usedIndices = [];
+  do { idx = Math.floor(Math.random() * ELEMENTS.length); } while (state.usedIndices.includes(idx));
+  state.usedIndices.push(idx);
+  return ELEMENTS[idx];
+}
+
+function startGame() {
+  state.element = pickElement();
+  state.hintsShown = 0;
+  state.attempts = 0;
+  state.gameOver = false;
+
+  document.getElementById("el-number").textContent = "??";
+  document.getElementById("el-symbol").textContent = "?";
+  document.getElementById("el-symbol").className = "element-symbol";
+  document.getElementById("el-name-tile").textContent = state.element.name.replace(/./g, "·");
+  document.getElementById("el-name-tile").className = "element-name-tile";
+  document.getElementById("hints-list").innerHTML = "";
+  document.getElementById("guess-input").value = "";
+  document.getElementById("feedback-bar").style.display = "none";
+  document.getElementById("suggestions").classList.remove("open");
+  document.getElementById("result-overlay").classList.remove("show");
+  document.getElementById("guess-zone").classList.remove("hidden");
+  document.getElementById("progress-fill").style.width = "0%";
+
+  document.getElementById("hint-btn").disabled = false;
+  buildAttemptsTrack();
+  revealNextHint(); // auto show first hint
+  updateStats();
+}
+
+function buildAttemptsTrack() {
+  const track = document.getElementById("attempts-track");
+  track.innerHTML = "";
+  for (let i = 0; i < MAX_ATTEMPTS; i++) {
+    const dot = document.createElement("div");
+    dot.className = "attempt-dot" + (i === 0 ? " active" : "");
+    dot.id = `dot-${i}`;
+    track.appendChild(dot);
+  }
+}
+
+function updateDot(idx, type) {
+  const dot = document.getElementById(`dot-${idx}`);
+  if (dot) { dot.className = `attempt-dot ${type}`; }
+  const next = document.getElementById(`dot-${idx + 1}`);
+  if (next) next.classList.add("active");
+}
+
+function revealNextHint() {
+  const hints = buildHints(state.element);
+  if (state.hintsShown >= hints.length) return;
+  const currentIndex = state.hintsShown;
+  const li = document.createElement("li");
+  li.className = "hint-item";
+  li.innerHTML = `<span class="hint-num">${hints[currentIndex].label}</span><span class="hint-text">${hints[currentIndex].text}</span>`;
+  document.getElementById("hints-list").appendChild(li);
+  setTimeout(() => {
+    li.classList.add("visible");
+    if (currentIndex === hints.length - 1) li.classList.add("last-hint");
+  }, 50);
+  state.hintsShown++;
+  document.getElementById("progress-fill").style.width = `${(state.hintsShown / MAX_HINTS) * 100}%`;
+  if (state.hintsShown >= hints.length) document.getElementById("hint-btn").disabled = true;
+}
+
+function submitGuess() {
+  if (state.gameOver) return;
+  const input = document.getElementById("guess-input").value.trim().toLowerCase();
+  if (!input) return;
+
+  const correct = state.element.name.toLowerCase();
+  const sym = state.element.sym.toLowerCase();
+  document.getElementById("suggestions").classList.remove("open");
+
+  if (input === correct || input === sym) {
+    handleWin();
+  } else {
+    handleWrong();
+  }
+}
+
+function handleWin() {
+  state.gameOver = true;
+  updateDot(state.attempts, "correct");
+  const pts = Math.max(10, 60 - state.attempts * 8 - (state.hintsShown - 1) * 5);
+  state.score += pts;
+  state.streak++;
+  if (state.score > state.best) state.best = state.score;
+  updateStats();
+  revealElement(true);
+  showResult(true, pts);
+}
+
+function handleWrong() {
+  updateDot(state.attempts, "wrong");
+  state.attempts++;
+  showFeedback("wrong", `✗ Not quite! ${MAX_ATTEMPTS - state.attempts} attempt${MAX_ATTEMPTS - state.attempts !== 1 ? "s" : ""} remaining.`);
+  const input = document.getElementById("guess-input");
+  input.value = "";
+  input.classList.add("shake");
+  setTimeout(() => input.classList.remove("shake"), 400);
+
+  // Auto-reveal a hint after wrong
+  if (state.hintsShown < MAX_HINTS) revealNextHint();
+
+  if (state.attempts >= MAX_ATTEMPTS) {
+    state.gameOver = true;
+    state.streak = 0;
+    updateStats();
+    revealElement(false);
+    showResult(false, 0);
+  }
+}
+
+function skipElement() {
+  if (state.gameOver) return;
+  state.gameOver = true;
+  state.streak = 0;
+  updateStats();
+  revealElement(false);
+  showResult(false, 0);
+}
+
+function revealElement(won) {
+  const el = state.element;
+  document.getElementById("el-number").textContent = el.num;
+  document.getElementById("el-symbol").textContent = el.sym;
+  document.getElementById("el-symbol").classList.add("revealed");
+  document.getElementById("el-name-tile").textContent = el.name.toUpperCase();
+  document.getElementById("el-name-tile").classList.add("revealed");
+}
+
+function showResult(won, pts) {
+  document.getElementById("guess-zone").classList.add("hidden");
+  const overlay = document.getElementById("result-overlay");
+  overlay.classList.add("show");
+
+  const el = state.element;
+  const catCls = CAT_CLASS[el.cat] || "cat-metal";
+  const catLabel = CAT_LABEL[el.cat] || el.cat;
+
+  document.getElementById("result-emoji").textContent = won ? (pts > 45 ? "🏆" : pts > 30 ? "🎉" : "✅") : "💀";
+  document.getElementById("result-title").textContent = won ? "CORRECT!" : "GAME OVER";
+  document.getElementById("result-title").className = `result-title ${won ? "win" : "lose"}`;
+  document.getElementById("result-info").innerHTML = `
+    The element was <strong>${el.name}</strong> (${el.sym}) — atomic number <strong>${el.num}</strong><br>
+    <span class="category-badge ${catCls}">${catLabel}</span> &nbsp; Period ${el.period} · Group ${el.group}<br><br>
+    ${won ? `You earned <strong style="color:var(--accent3)">+${pts} pts</strong> 🔥 Streak: <strong style="color:var(--accent2)">${state.streak}</strong>` : `The element was <strong>${el.name}</strong>. Better luck next time!`}
+  `;
+}
+
+function nextElement() {
+  state.round++;
+  startGame();
+}
+
+function updateStats() {
+  document.getElementById("stat-round").textContent = state.round;
+  document.getElementById("stat-streak").textContent = state.streak;
+  document.getElementById("stat-score").textContent = state.score;
+  document.getElementById("stat-best").textContent = state.best;
+}
+
+function showFeedback(type, msg) {
+  const bar = document.getElementById("feedback-bar");
+  bar.className = `feedback-bar ${type}`;
+  bar.textContent = msg;
+  bar.style.display = "flex";
+}
+
+// Autocomplete
+const guessInput = document.getElementById("guess-input");
+const sugBox = document.getElementById("suggestions");
+
+guessInput.addEventListener("input", () => {
+  const val = guessInput.value.trim().toLowerCase();
+  if (val.length < 1) { sugBox.classList.remove("open"); return; }
+  const matches = ELEMENTS.filter(e =>
+    e.name.toLowerCase().startsWith(val) || e.sym.toLowerCase().startsWith(val)
+  ).slice(0, 6);
+  if (!matches.length) { sugBox.classList.remove("open"); return; }
+  sugBox.innerHTML = matches.map(e =>
+    `<div class="suggestion-item" onclick="selectSuggestion('${e.name}')">
+      <span class="sug-sym">${e.sym}</span>
+      <span>${e.name}</span>
+      <span class="sug-num">#${e.num}</span>
+    </div>`
+  ).join("");
+  sugBox.classList.add("open");
+});
+
+function selectSuggestion(name) {
+  guessInput.value = name;
+  sugBox.classList.remove("open");
+  guessInput.focus();
+}
+
+guessInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") submitGuess();
+  if (e.key === "Escape") sugBox.classList.remove("open");
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".autocomplete-box")) sugBox.classList.remove("open");
+});
+
+// Start
+startGame();
+</script>
+</body>
+</html>
